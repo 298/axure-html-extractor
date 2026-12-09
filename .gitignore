@@ -1,0 +1,10 @@
+# Internal project maintenance document; keep local, exclude from GitHub commits.
+/PROJECT_MAINTENANCE.md
+
+# Local prototypes and private validation references; never publish normally.
+/local-samples/
+
+# Python-generated caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
