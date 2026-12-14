@@ -372,8 +372,16 @@ def extract(args):
                    'interaction_cases': sum(c['source_uid'] in current_ids for c in page['interaction_cases']),
                    'role_counts':dict(Counter(w['role'] for w in current)), 'warnings': page['warnings']}
         manifest['pages'].append(summary)
-        print(json.dumps(summary, ensure_ascii=False))
+        if not getattr(args, 'brief', False):
+            print(json.dumps(summary, ensure_ascii=False))
     save(out / 'manifest.json', manifest)
+    if getattr(args, 'brief', False):
+        total_current = sum(p['widgets'] for p in manifest['pages'])
+        total_hist = sum(p['historical_widgets'] for p in manifest['pages'])
+        warn_pages = sum(1 for p in manifest['pages'] if p['warnings'])
+        print(f"extracted_pages={manifest['page_count']}/{manifest['discovered_page_count']} current_widgets={total_current} historical_widgets={total_hist} pages_with_warnings={warn_pages} doc_model={document_status}")
+        if manifest['requested_filters'] or manifest['page_count'] < manifest['discovered_page_count']:
+            print(f"partial_extract=true requested_filters={json.dumps(manifest['requested_filters'], ensure_ascii=False)}")
     print('manifest:', out / 'manifest.json')
 
 
@@ -524,7 +532,23 @@ def main():
     ex.add_argument('--no-model', action='store_true', help='HTML/CSS only; interaction coverage becomes unknown')
     ex.add_argument('--page', action='append', help='Page name substring; repeatable')
     ex.add_argument('--history-above-origin', action='store_true', help='Owner-confirmed convention: negative CSS top and descendants are historical; retain separately')
+    ex.add_argument('--brief', action='store_true', help='Print compact extraction summary instead of per-page JSON lines')
     ex.set_defaults(func=extract)
+    t = sub.add_parser('toc', help='Show sitemap chapters, reading scope and unextracted/ambiguous pages')
+    t.add_argument('output')
+    t.add_argument('--chapter', action='append', help='Filter by sitemap chapter path/name; repeatable')
+    t.add_argument('--page', action='append', help='Filter by exact URL, name, or substring; repeatable')
+    t.add_argument('--include-history', action='store_true', help='Include separately retained historical widgets in reading plan')
+    t.set_defaults(func=lambda a: __import__('axure_reader').run_toc(a))
+    r = sub.add_parser('read', help='Continuously read pages in natural order with stateless cursors')
+    r.add_argument('output')
+    r.add_argument('--at', help='Stateless resume cursor from a previous read output')
+    r.add_argument('--chapter', action='append', help='Filter by sitemap chapter path/name; repeatable')
+    r.add_argument('--page', action='append', help='Filter by exact URL, name, or substring; repeatable')
+    r.add_argument('--budget', type=int, default=None, help='Target rendered character budget per batch (default: 6000)')
+    r.add_argument('--include-history', action='store_true', help='Include separately retained historical widgets')
+    r.add_argument('--page-meta', action='store_true', help='Show full untruncated page-level notes, annotations and interactions for one page')
+    r.set_defaults(func=lambda a: __import__('axure_reader').run_read(a))
     q = sub.add_parser('query', help='Read lightweight page evidence; --full opts into original styles')
     q.add_argument('output'); q.add_argument('--page', required=True)
     q.add_argument('--uid', action='append'); q.add_argument('--text')
@@ -549,6 +573,11 @@ def main():
             ap.error('--view cannot be combined with --full or --output-file')
         if args.box and any(size < 0 for size in args.box[2:]):
             ap.error('--box requires nonnegative W and H')
+    if args.command == 'read':
+        if args.budget is not None and args.budget < 1:
+            ap.error('--budget must be positive')
+        if args.page_meta and args.at:
+            ap.error('--page-meta cannot be combined with --at')
     if getattr(args, 'limit', 1) < 1: ap.error('--limit must be positive')
     if getattr(args,'offset',0)<0:ap.error('--offset must be nonnegative')
     try: return args.func(args) or 0
