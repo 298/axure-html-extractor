@@ -377,6 +377,13 @@ def extract(args):
     print('manifest:', out / 'manifest.json')
 
 
+def origin_in_box(widget, box):
+    b = widget.get('canvas_bbox') or {}
+    x, y, width, height = box
+    return (b.get('x') is not None and b.get('y') is not None and
+            x <= b['x'] <= x + width and y <= b['y'] <= y + height)
+
+
 def query(args):
     out = Path(args.output)
     manifest = json.loads(read(out / 'manifest.json'))
@@ -386,6 +393,8 @@ def query(args):
     if not pages: pages = [p for p in manifest['pages'] if needle in (p['name']+' '+p['url']+' '+str(p.get('sitemap_path',''))).casefold()]
     if len(pages) != 1: raise ValueError('page_ambiguous: ' + json.dumps([{k:p.get(k) for k in ['name','url','sitemap_path']} for p in pages], ensure_ascii=False))
     page = json.loads(read(out / pages[0]['file']))
+    if args.command == 'query' and args.view and page.get('url') != pages[0]['url']:
+        raise ValueError('page_url_mismatch: check manifest and page evidence')
     widgets = page['widgets']
     if not args.include_history: widgets = [w for w in widgets if w.get('scope') != 'historical']
     if args.command=='summary':
@@ -403,9 +412,10 @@ def query(args):
     if args.uid: widgets = [w for w in widgets if w['uid'] in args.uid]
     if args.text: widgets = [w for w in widgets if args.text in json.dumps([w['text'], w['controls'], w['model'].get('notes')], ensure_ascii=False)]
     if args.box:
-        x, y, width, height = args.box
-        widgets = [w for w in widgets if w.get('canvas_bbox') and
-                   x <= w['canvas_bbox']['x'] <= x + width and y <= w['canvas_bbox']['y'] <= y + height]
+        widgets = [w for w in widgets if origin_in_box(w, args.box)]
+    if args.view:
+        from axure_view import show_view
+        return show_view(args, manifest, pages[0], page, widgets)
     end = args.offset + args.limit
     result = {'page': page['name'], 'model_status': page['model_status'], 'warnings': page['warnings'],
               'history_policy': page.get('history_policy', 'not_assumed'), 'includes_history': args.include_history,
@@ -523,6 +533,8 @@ def main():
     q.add_argument('--offset',type=int,default=0)
     q.add_argument('--role',action='append',choices=['annotation','connector','control','image','container','content','embedded_page','excluded'])
     q.add_argument('--full',action='store_true')
+    q.add_argument('--view', action='store_true',
+                   help='Plain text in canvas order, 20 per page. Incompatible with --full or --output-file')
     q.add_argument('--include-history', action='store_true', help='Include separately retained historical widgets')
     q.set_defaults(func=query)
     s = sub.add_parser('summary',help='Show current page role counts, canvas bounds and region anchors')
@@ -532,6 +544,11 @@ def main():
     v.add_argument('result'); v.add_argument('--evidence', required=True)
     v.set_defaults(func=validate)
     args = ap.parse_args()
+    if args.command == 'query':
+        if args.view and (args.full or args.output_file is not None):
+            ap.error('--view cannot be combined with --full or --output-file')
+        if args.box and any(size < 0 for size in args.box[2:]):
+            ap.error('--box requires nonnegative W and H')
     if getattr(args, 'limit', 1) < 1: ap.error('--limit must be positive')
     if getattr(args,'offset',0)<0:ap.error('--offset must be nonnegative')
     try: return args.func(args) or 0

@@ -18,6 +18,8 @@ Extract product information from Axure HTML for knowledge bases and interactive 
 
 ## 核心能力
 
+1.1.0 候选版增加了可选的阅读视图。可以按页或区域分批阅读，用来源标记回查原文，再按需查看图片。原有 JSON 命令继续可用。
+
 - 识别并整理产品页面、静态业务状态、弹窗及它们之间的联系。
 - 提取文字、字段、原生表单选项、默认值和输入约束。
 - 结合批注和图示，整理字段显隐、条件分支、页面跳转等基础交互要求。
@@ -47,4 +49,4 @@ Extract product information from Axure HTML for knowledge bases and interactive 
 
 面向主流常见的静态 Axure HTML 场景，优先关注内容完整性和理解准确性。当前主要覆盖 Axure RP9。不支持 Axure 动态面板、复杂交互动效。
 
-如 Axure HTML 带有图片，需使用具备视觉能力的 AI。可能需要人指导 AI 理解复杂或有歧义的内容。
+仅对可信导出运行提取。阅读图内内容需要视觉能力，脚本仅定位图片。图片不可用时应列明缺口。复杂或有歧义的内容可能需要人协助判断。

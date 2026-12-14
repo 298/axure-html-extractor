@@ -18,6 +18,8 @@ Quickly extract pages and states, fields and controls, business rules, basic int
 
 ## Core Capabilities
 
+The 1.1.0 candidate adds an optional reading view. Read a page or a region in small batches, follow references to the original evidence, and inspect images as needed. Existing JSON commands remain available.
+
 - Identify and organize product pages, static business states, dialogs, and the relationships between them.
 - Extract text, fields, native form options, default values, and input constraints.
 - Combine annotations and diagrams to organize basic interaction requirements such as field visibility, conditional branches, and page navigation.
@@ -47,4 +49,4 @@ This project provides reusable information materials; automatic ingestion into a
 
 Designed for mainstream static Axure HTML scenarios, prioritizing content completeness and comprehension accuracy. Currently focuses primarily on Axure RP9. Axure dynamic panels and complex interactive animations are not supported.
 
-If the Axure HTML contains images, a vision-capable AI is required. Human guidance may be needed to help AI interpret complex or ambiguous content.
+Run extraction only on trusted exports. The script locates images. Reading their contents requires vision capabilities. Record gaps when images are unavailable. Complex or ambiguous cases may need human judgment.
